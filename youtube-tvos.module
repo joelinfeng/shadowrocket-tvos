@@ -1,0 +1,27 @@
+#!name=YouTube tvOS 去广告
+#!desc=专为 Apple TV (TVHTML5) 设计：屏蔽 QUIC 回落 TCP，仅清理 JSON 广告字段，不解密视频流
+#!system=tvos
+
+[Rule]
+# 强制 www.youtube.com 放弃 QUIC (UDP 443)，回落到 TCP 以便 MITM 生效
+AND,((PROTOCOL,UDP),(DEST-PORT,443),(DOMAIN,www.youtube.com)),REJECT
+AND,((PROTOCOL,UDP),(DEST-PORT,443),(DOMAIN,youtubei.googleapis.com)),REJECT
+
+# 拦截外围独立广告与统计域
+DOMAIN,googleads.g.doubleclick.net,REJECT
+DOMAIN,pubads.g.doubleclick.net,REJECT
+DOMAIN,pagead2.googlesyndication.com,REJECT
+
+[URL Rewrite]
+# 清理电视端广告追踪上报请求
+^https?:\/\/(www|s)\.youtube\.com\/api\/stats\/ads - reject-200
+^https?:\/\/(www|s)\.youtube\.com\/pagead\/ - reject-200
+^https?:\/\/(www|s)\.youtube\.com\/ptracking - reject-200
+
+[Script]
+# 拦截并清理电视端核心 JSON 接口中的广告节点
+youtube-tvos-adblock = type=http-response,pattern=^https?:\/\/(www\.youtube\.com|youtubei\.googleapis\.com)\/youtubei\/v1\/(player|browse|next|search),requires-body=1,max-size=0,binary-body-mode=0,script-path=https://raw.githubusercontent.com/joelinfeng/shadowrocket-tvos/refs/heads/main/youtube-tvos-adblock.js
+
+[MITM]
+# 仅解密接口域名，严禁加入 *.googlevideo.com
+hostname = %APPEND% www.youtube.com, s.youtube.com, youtubei.googleapis.com
